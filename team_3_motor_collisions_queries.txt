@@ -1,0 +1,269 @@
+SHOW DATABASES;
+USE motor_collisions;
+SHOW TABLES;
+
+DESCRIBE collisions;
+DESCRIBE factors;
+DESCRIBE vehicle_in_collision;
+DESCRIBE vehicle_info;
+DESCRIBE vehicle_types;
+
+SELECT * FROM vehicle_types;
+SELECT * FROM collisions;
+SELECT * FROM vehicle_info;
+
+SELECT * FROM factors LIMIT 20;
+SELECT * FROM vehicle_in_collision LIMIT 20;
+
+
+-- VIEW_1: The vehicles that got into collisions
+	CREATE VIEW vw_vehicle_type_collisions AS
+	SELECT
+		vt.vehicle_type_name,
+		COUNT(*) AS collision_count
+	FROM vehicle_types vt
+	JOIN vehicle_info vi
+		ON vt.vehicle_type_id = vi.vehicle_type_id
+	JOIN vehicle_in_collision vic
+		ON vi.vehicle_id = vic.vehicle_id
+	GROUP BY vt.vehicle_type_name;
+
+SELECT *
+FROM vw_vehicle_type_collisions;
+
+-- VIEW_2: Vehicles traveling in a southern direction 
+	CREATE VIEW vw_southbound_vehicles AS
+	SELECT
+		vic.collision_id,
+		vt.vehicle_type_name,
+		vi.vehicle_make,
+		vic.travel_direction
+	FROM vehicle_in_collision vic
+	JOIN vehicle_info vi
+		ON vic.vehicle_id = vi.vehicle_id
+	JOIN vehicle_types vt
+		ON vi.vehicle_type_id = vt.vehicle_type_id
+	WHERE vic.travel_direction = 'South';
+
+SELECT *
+FROM vw_southbound_vehicles;
+
+-- VIEW_3: The contributing Factors (that caused the collisions)
+	CREATE VIEW vw_contributing_factors AS
+	SELECT
+		contributing_factor,
+		COUNT(*) AS factor_count
+	FROM factors
+	GROUP BY contributing_factor
+	ORDER BY factor_count DESC;
+
+SELECT *
+FROM vw_contributing_factors;
+
+-- VIEW_4: Vehicles that are out of state
+-- DESCRIBE vehicle_info;
+	CREATE VIEW vw_out_of_state_vehicles AS
+	SELECT
+		vehicle_make,
+		vehicle_state
+	FROM vehicle_info
+	WHERE vehicle_state <> 'NY';
+
+SELECT *
+FROM vw_out_of_state_vehicles;
+
+-- VIEW_5: Newer vehicles that got into collisions
+	CREATE VIEW vw_newer_vehicles AS
+	SELECT
+		vi.vehicle_make,
+		vi.vehicle_year,
+		vt.vehicle_type_name
+	FROM vehicle_info vi
+	JOIN vehicle_types vt
+		ON vi.vehicle_type_id = vt.vehicle_type_id
+	WHERE vi.vehicle_year >= 2015;
+
+SELECT *
+FROM vw_newer_vehicles;
+
+-- VIEW_6: Car Brands (Vehicle makes) involved in collisions
+	CREATE VIEW vw_vehicle_make_collisions AS
+	SELECT
+		vi.vehicle_make,
+		COUNT(*) AS collision_count
+	FROM vehicle_info vi
+	JOIN vehicle_in_collision vic
+		ON vi.vehicle_id = vic.vehicle_id
+	GROUP BY vi.vehicle_make;
+    
+SELECT *
+FROM vw_vehicle_make_collisions;
+
+-- VIEW_7: Dates and times of major collisions
+	CREATE VIEW vw_peak_collision_times AS
+	SELECT
+		crash_date,
+		crash_time,
+		COUNT(*) AS collision_count
+	FROM collisions
+	GROUP BY crash_date, crash_time
+	HAVING COUNT(*) = (
+		SELECT MAX(collision_total)
+		FROM (
+			SELECT COUNT(*) AS collision_total
+			FROM collisions
+			GROUP BY crash_date, crash_time
+		) AS counts
+	);
+    
+SELECT *
+FROM vw_peak_collision_times;
+
+-- Quick oversight
+SELECT *
+FROM vw_vehicle_type_collisions
+ORDER BY collision_count DESC
+LIMIT 5;
+
+SELECT *
+FROM vw_contributing_factors
+ORDER BY factor_count DESC
+LIMIT 5;
+
+SELECT *
+FROM vw_vehicle_make_collisions
+ORDER BY collision_count DESC
+LIMIT 5;
+
+SELECT *
+FROM vw_peak_collision_times;
+
+-- Data Insertions for Sample, please ignore if not needed
+
+INSERT INTO collisions (collision_id, crash_date, crash_time)
+VALUES
+  (4223842, '2019-10-14', '06:20:00'),
+  (4229517, '2019-10-19', '13:30:00'),
+  (4213082, '2019-09-23', '08:15:00'),
+  (4228921, '2019-10-24', '11:50:00'),
+  (4228826, '2019-10-24', '09:20:00'),
+  (4229434, '2019-10-24', '18:20:00'),
+  (4229059, '2019-10-24', '14:05:00'),
+  (4228440, '2019-10-24', '01:30:00'),
+  (4228979, '2019-10-24', '19:30:00'),
+  (4228912, '2019-10-24', '16:30:00'),
+  (4229528, '2019-10-24', '18:30:00'),
+  (4228970, '2019-10-24', '14:15:00'),
+  (4228925, '2019-10-24', '21:00:00'),
+  (4228675, '2019-10-24', '08:00:00'),
+  (4228913, '2019-10-24', '19:00:00');
+
+INSERT INTO vehicle_info (vehicle_id, vehicle_type_id, vehicle_make, vehicle_year, vehicle_state)
+VALUES
+  (101, 15, NULL, NULL, NULL),
+  (102, 2, NULL, NULL, NULL),
+  (103, 11, 'toyt', 2002, 'NY'),
+  (104, 11, 'toyt', 2017, 'NY'),
+  (105, 1, 'niss', 2000, 'NY'),
+  (106, 10, 'kia', 2004, 'NY'),
+  (107, 3, 'ford', 2016, 'NY'),
+  (108, 12, 'toyt', 2016, 'NY'),
+  (109, 10, 'acur', 2010, 'NY'),
+  (110, 11, 'ford', 2015, 'NY'),
+  (111, 11, 'ford', 2003, 'FL'),
+  (112, 11, 'merz', 2014, 'MN'),
+  (113, 11, 'hond', 2018, 'NY'),
+  (114, 10, 'hond', 2018, 'NY'),
+  (115, 11, 'niss', 2017, 'NY');
+
+
+INSERT INTO vehicle_in_collision (collision_id, vehicle_id, travel_direction, pre_crash_direction, point_of_impact)
+VALUES
+  (4223842, 101, 'East', 'Going Straight Ahead', NULL),
+  (4229517, 102, 'North', 'Going Straight Ahead', 'Center Front End'),
+  (4213082, 103, 'North', 'Going Straight Ahead', 'Left Front Bumper'),
+  (4228921, 104, 'East', 'Slowing or Stopping', 'Center Front End'),
+  (4228826, 105, 'North', 'Backing', 'Center Back End'),
+  (4229434, 106, 'West', 'Backing', 'Center Back End'),
+  (4229059, 107, 'North', 'Going Straight Ahead', 'Right Side Doors'),
+  (4228440, 108, 'East', 'Stopped in Traffic', 'Center Back End'),
+  (4228979, 109, 'East', 'Going Straight Ahead', 'Center Front End'),
+  (4228912, 110, 'East', 'Going Straight Ahead', 'Center Front End'),
+  (4229528, 111, 'North', 'Making U Turn', 'Left Rear Quarter Panel'),
+  (4228970, 112, 'South', 'Backing', 'Left Rear Bumper'),
+  (4228925, 113, 'West', 'Going Straight Ahead', 'Left Rear Bumper'),
+  (4228675, 114, 'North', 'Going Straight Ahead', 'Left Front Bumper'),
+  (4228913, 115, 'West', 'Changing Lanes', 'Right Front Bumper');
+
+INSERT INTO driver_details (collision_id, vehicle_id, license_status, license_jurisdiction)
+VALUES
+  (4223842, 101, NULL, NULL),
+  (4229517, 102, NULL, NULL),
+  (4213082, 103, 'Licensed', 'NY'),
+  (4228921, 104, 'Licensed', 'NY'),
+  (4228826, 105, 'Licensed', 'NY'),
+  (4229434, 106, 'Permit', 'NY'),
+  (4229059, 107, NULL, 'NY'),
+  (4228440, 108, 'Licensed', 'NY'),
+  (4228979, 109, 'Licensed', 'NY'),
+  (4228912, 110, 'Licensed', 'NY'),
+  (4229528, 111, 'Licensed', 'NY'),
+  (4228970, 112, 'Licensed', 'MN'),
+  (4228925, 113, 'Licensed', 'NY'),
+  (4228675, 114, 'Licensed', 'NY'),
+  (4228913, 115, 'Licensed', 'NY');
+
+INSERT INTO vehicle_damage_details (collision_id, vehicle_id, vehicle_damage, public_property_damage)
+VALUES
+  (4223842, 101, NULL, 'N'),
+  (4229517, 102, 'Center Front End', 'N'),
+  (4213082, 103, 'Left Front Quarter Panel', 'N'),
+  (4228921, 104, 'Center Front End', 'N'),
+  (4228826, 105, 'Center Back End', 'N'),
+  (4229434, 106, 'Center Back End', 'N'),
+  (4229059, 107, 'Right Side Doors', 'N'),
+  (4228440, 108, 'Center Back End', 'N'),
+  (4228979, 109, 'Center Front End', 'N'),
+  (4228912, 110, 'Center Front End', 'N'),
+  (4229528, 111, 'Left Rear Quarter Panel', 'N'),
+  (4228970, 112, 'Left Rear Bumper', 'N'),
+  (4228925, 113, 'Left Rear Bumper', 'N'),
+  (4228675, 114, 'Left Front Bumper', 'N'),
+  (4228913, 115, 'Right Front Quarter Panel', 'N');
+
+INSERT INTO contributing_factors (collision_id, vehicle_id, factor_id)
+VALUES
+  (4223842, 101, 2),
+  (4223842, 101, 19),
+  (4229517, 102, 5),
+  (4229517, 102, 16),
+  (4213082, 103, 2),
+  (4213082, 103, 19),
+  (4228921, 104, 2),
+  (4228921, 104, 19),
+  (4228826, 105, 1),
+  (4228826, 105, 3),
+  (4229434, 106, 1),
+  (4229434, 106, 3),
+  (4229059, 107, 2),
+  (4229059, 107, 19),
+  (4228440, 108, 19),
+  (4228440, 108, 9),
+  (4228979, 109, 6),
+  (4228979, 109, 19),
+  (4228912, 110, 2),
+  (4228912, 110, 19),
+  (4229528, 111, 22),
+  (4229528, 111, 19),
+  (4228970, 112, 1),
+  (4228970, 112, 19),
+  (4228925, 113, 17),
+  (4228925, 113, 3),
+  (4228675, 114, 5),
+  (4228675, 114, 19),
+  (4228913, 115, 17),
+  (4228913, 115, 19);
+
+
+
+
